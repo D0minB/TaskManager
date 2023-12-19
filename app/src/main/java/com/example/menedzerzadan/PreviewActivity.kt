@@ -2,14 +2,9 @@ package com.example.menedzerzadan
 
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.RotateDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.view.View
-import android.view.inputmethod.EditorInfo
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -64,22 +59,6 @@ class PreviewActivity : AppCompatActivity() {
         else
             progressEditText.text = Editable.Factory.getInstance().newEditable("0")
 
-        progressEditText.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
-
-                val index = TaskManager.getInstance().tasks.indexOfFirst { task -> task.name == name }
-                if (index != -1) {
-                    TaskManager.getInstance().tasks[index] =
-                        Task(name, priority, deadline, progressInt, estimatedTime)
-                }
-
-                // Zwróć true, aby zatrzymać dalszą obsługę zdarzenia
-                true
-            } else {
-                false
-            }
-        }
-
         estimatedTime = intent?.getStringExtra("estimatedTime") ?: ""
         estimatedTimeText.text = estimatedTime
 
@@ -107,6 +86,7 @@ class PreviewActivity : AppCompatActivity() {
             priority = data?.getStringExtra("priority") ?: ""
             deadline = data?.getStringExtra("deadline") ?: ""
             progressInt = data?.getIntExtra("progress",0) ?: 0
+            estimatedTime = data?.getStringExtra("estimatedTime") ?: ""
             estimatedTime = data?.getStringExtra("estimatedTime") ?: ""
 
             editTask()
@@ -147,7 +127,7 @@ class PreviewActivity : AppCompatActivity() {
         progressInt = progress.toInt()
 
         val task = Task(name, priority, deadline, progress.toInt(), estimatedTime)
-        TaskManager.getInstance().updateTask(task, name)
+        TaskManager.getInstance(this).addTask(task)
 
         updateProgressBar()
     }

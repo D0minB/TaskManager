@@ -58,7 +58,7 @@ class AddTaskActivity : AppCompatActivity() {
         if (name.isNotEmpty() && priority.isNotEmpty() && deadline.isNotEmpty() && progress.isNotEmpty() && progress.isDigitsOnly() && estimatedTime.isNotEmpty()) {
 
             val task = Task(name, priority, deadline, progress.toInt(), estimatedTime)
-            TaskManager.getInstance().updateTask(task, name)
+            TaskManager.getInstance(this).addTask(task)
 
             finish() // Zamyka aktywność po dodaniu zadania
         } else {

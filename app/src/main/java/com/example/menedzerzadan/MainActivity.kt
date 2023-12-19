@@ -10,6 +10,8 @@ import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import java.text.SimpleDateFormat
+import java.util.*
 
 
 class MainActivity : AppCompatActivity() {
@@ -17,12 +19,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listView: ListView
     private lateinit var tasksRemainingTextView: TextView
 
+    private lateinit var taskDao: TaskDao
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // example data init
-        TaskManager.getInstance().initialize()
+        TaskManager.getInstance(this).initialize()
+
+        taskDao = TaskDatabase.getDatabase(this).taskDao()
+
+        val taskDatabase = TaskDatabase.getDatabase(this)
+        taskDao = taskDatabase.taskDao()
 
         listView = findViewById(R.id.listView)
         tasksRemainingTextView = findViewById(R.id.tasksRemainingTextView)
@@ -36,18 +45,21 @@ class MainActivity : AppCompatActivity() {
 
         // Obsluga klikniecia na element listy
         listView.setOnItemClickListener { parent, view, position, id ->
-            val selectedTask = TaskManager.getInstance().tasks[position]
+            val selectedTask = TaskManager.getInstance(this).getTask(position.toLong())
+            TaskManager.getInstance(this).removeTask(selectedTask)
             openPreviewActivity(view, selectedTask)
         }
 
         // Obsluga długiego przytrzymania elementu listy
         listView.setOnItemLongClickListener { parent, view, position, _ ->
-            val selectedTask = TaskManager.getInstance().tasks[position]
+            val selectedTask = TaskManager.getInstance(this).getTask(position.toLong())
             showConfirmDialog(selectedTask)
 
             // Zwróć true, aby oznaczyć, że zdarzenie zostało obsłużone
             true
         }
+
+
     }
 
     override fun onResume() {
@@ -64,11 +76,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateListView() {
         // Usuwanie przeterminowanych zadań
-        TaskManager.getInstance().removePastDueTasks()
-        // Sortowanie zadań wg deadline
-        TaskManager.getInstance().sortTasksByDeadline()
+        removePastDueTasks()
 
-        val taskList: List<SpannableString> = TaskManager.getInstance().tasks.map {
+        val taskList: List<SpannableString> = TaskManager.getInstance(this).getAllTasks().map {
             val taskTitle = it.name
             val taskInfo = "Priorytet: ${it.priority}\nPostęp: ${it.progress}%\nDeadline: ${it.deadline}"
 
@@ -83,7 +93,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTasksRemainingTextView() {
-        val tasksRemaining = TaskManager.getInstance().countTasksRemainingUntilEndOfWeek()
+        val tasksRemaining = countTasksRemainingUntilEndOfWeek()
         tasksRemainingTextView.text = "Zadania do końca tygodnia: $tasksRemaining"
     }
 
@@ -101,6 +111,7 @@ class MainActivity : AppCompatActivity() {
             putExtra("deadline", task.deadline)
             putExtra("progress", task.progress)
             putExtra("estimatedTime", task.estimatedTime)
+            putExtra("id", task.id)
             startActivity(this)
         }
 
@@ -124,9 +135,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun removeTask(task: Task) {
-        TaskManager.getInstance().tasks.remove(task)
+        TaskManager.getInstance(this).removeTask(task)
         updateListView()
         updateTasksRemainingTextView()
     }
+
+    private fun countTasksRemainingUntilEndOfWeek(): Int  {
+        var i = 0
+
+        val currentDate = Calendar.getInstance()
+        currentDate.add(Calendar.DAY_OF_YEAR, -1)
+
+        val endOfWeek = Calendar.getInstance()
+        endOfWeek.set(Calendar.DAY_OF_WEEK, endOfWeek.getActualMaximum(Calendar.DAY_OF_WEEK))
+        endOfWeek.add(Calendar.DAY_OF_YEAR, 1)
+
+        val endOfWeekTime = endOfWeek.timeInMillis
+
+        TaskManager.getInstance(this).getAllTasks().map {
+            val taskDeadline = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(it.deadline)?.time ?: currentDate.timeInMillis
+            val isInCurrentWeek = taskDeadline < endOfWeekTime && taskDeadline > currentDate.timeInMillis
+
+            if (isInCurrentWeek)
+                i = i + 1
+
+        }
+
+        return i
+    }
+
+    fun removePastDueTasks() {
+        val currentDate = Calendar.getInstance()
+        currentDate.add(Calendar.DAY_OF_YEAR, -1)
+
+        TaskManager.getInstance(this).getAllTasks().map {
+            val taskDeadline = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(it.deadline)?.time ?: currentDate.timeInMillis
+
+            if (taskDeadline <= currentDate.timeInMillis)
+                TaskManager.getInstance(this).removeTask(it)
+
+        }
+    }
+
 
 }
